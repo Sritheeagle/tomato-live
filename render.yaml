@@ -11,7 +11,7 @@ services:
     plan: free
     region: oregon
     dockerCommand: python -m app.hosted
-    healthCheckPath: /health/ready
+    healthCheckPath: /health/live
     envVars:
       - key: DATABASE_URL
         sync: false

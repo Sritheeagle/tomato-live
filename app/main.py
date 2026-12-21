@@ -86,7 +86,16 @@ async def middleware(req: Request, call_next):
             if count > n:
                 return error(req, 429, "RATE_LIMIT")
         result = await call_next(req)
-    except (RedisError, OperationalError):
+    except (RedisError, OperationalError) as e:
+        logging.warning(
+            json.dumps(
+                dict(
+                    request_id=req.state.id,
+                    path=path,
+                    exception=type(e).__name__,
+                )
+            )
+        )
         result = error(req, 503, "SERVICE_UNAVAILABLE")
     except Exception as e:
         logging.error(

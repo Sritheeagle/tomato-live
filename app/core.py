@@ -38,6 +38,9 @@ class Config(BaseSettings):
     zone_degrees: float = Field(default=0.05, gt=0)
     rider_offline_seconds: int = Field(default=60, ge=60, le=60)
     offer_ttl_seconds: int = Field(default=30, ge=30, le=30)
+    db_pool_size: int = Field(default=6, ge=1)
+    db_max_overflow: int = Field(default=10, ge=0)
+    redis_max_connections: int = Field(default=10, ge=2)
 
 
 cfg = Config()
@@ -48,15 +51,25 @@ if cfg.app_env != "evaluation" and (
 db = create_engine(
     cfg.database_url,
     pool_pre_ping=True,
-    pool_size=16,
-    max_overflow=32,
+    pool_size=cfg.db_pool_size,
+    max_overflow=cfg.db_max_overflow,
+    pool_timeout=10,
+    pool_recycle=300,
     hide_parameters=True,
 )
 cache = Redis.from_url(
-    cfg.redis_url, decode_responses=True, socket_timeout=2, socket_connect_timeout=2
+    cfg.redis_url,
+    decode_responses=True,
+    socket_timeout=5,
+    socket_connect_timeout=5,
+    retry_on_timeout=True,
+    max_connections=cfg.redis_max_connections,
 )
 streams = redis.asyncio.Redis.from_url(
-    cfg.redis_url, decode_responses=True, socket_connect_timeout=2
+    cfg.redis_url,
+    decode_responses=True,
+    socket_connect_timeout=5,
+    max_connections=cfg.redis_max_connections + 8,
 )
 
 

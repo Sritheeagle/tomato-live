@@ -13,6 +13,7 @@ celery.conf.update(
     task_ignore_result=True,
     task_acks_late=True,
     worker_prefetch_multiplier=1,
+    broker_pool_limit=4,
     broker_connection_retry_on_startup=True,
     beat_schedule={
         k: dict(task="app.worker." + k, schedule=s)
