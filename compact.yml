@@ -1,0 +1,12 @@
+# One application container for storage-constrained development hosts.
+services:
+  api:
+    depends_on: !reset {}
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        alembic upgrade head
+        celery -A app.worker:celery worker -P threads -c 8 -l WARNING &
+        celery -A app.worker:celery beat -s /tmp/beat &
+        exec uvicorn app.main:app --host 0.0.0.0 --no-access-log

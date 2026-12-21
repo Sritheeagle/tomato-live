@@ -1,0 +1,24 @@
+name: verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  delivery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: sh scripts/setup.sh evaluation
+      - run: make install lint
+      - run: docker compose --profile ui build api frontend
+      - run: docker compose -f docker-compose.yml -f local.yml up --no-build --wait -d
+      - run: make test
+      - run: cd frontend && npm ci && npm run build && npm audit --audit-level=critical
+      - run: uv export --frozen --no-dev --no-emit-project -o requirements.txt && uvx pip-audit --disable-pip --no-deps -r requirements.txt
+      - run: uvx bandit -r app -lll

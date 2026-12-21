@@ -1,0 +1,17 @@
+{
+  "seconds": 63.36,
+  "created": 300,
+  "dispatched": 300,
+  "delivered": 300,
+  "outstanding": 0,
+  "requests": 6944,
+  "errors": 0,
+  "error_rate": 0.0,
+  "dispatch_seconds_mean": 2.107986664772034,
+  "tracking_samples": 4,
+  "tracking_ms_mean": 129.53788042068481,
+  "duplicate_assignments": 0,
+  "capacity_violations": 0,
+  "expired": 5,
+  "retries": 12
+}
