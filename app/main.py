@@ -108,6 +108,18 @@ async def middleware(req: Request, call_next):
     return result
 
 
+@app.get("/")
+def root():
+    return {
+        "service": "Tomato Live",
+        "status": "ok",
+        "docs": "/docs",
+        "openapi": "/openapi.json",
+        "health": "/health/ready",
+        "frontend": cfg.frontend_origin or None,
+    }
+
+
 @app.get("/health")
 @app.get("/health/live")
 def health():
