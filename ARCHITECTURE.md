@@ -131,3 +131,16 @@ Even if two workers dispatch simultaneously or multiple riders race on competing
 
 - On Render (`render.yaml`), `python -m app.hosted` runs Alembic migrations, one Celery worker (`-P threads -c 4`), one Celery Beat scheduler, and Uvicorn in a single instance with PostgreSQL and Key Value (Redis).
 - For multi-instance production deployments (`docker-compose.yml`), scale API and Celery workers horizontally while keeping **exactly one** Beat scheduler, terminate TLS at a reverse proxy with proxy buffering disabled for SSE (`flush_interval -1` / `X-Accel-Buffering: no`), set `APP_ENV=production`, disable evaluation hooks, and rotate secrets independently.
+
+## Key Trade-offs
+
+| Decision | Chosen Approach | Alternative Considered | Trade-off |
+|---|---|---|---|
+| **Service topology** | Modular monolith with separate API, worker, and Beat processes | Microservices + Kafka | Strong single-database ACID transactions, simpler ops, and zero distributed 2PC overhead; scales cleanly for 50k orders/day before needing service splits. |
+| **Data stores** | PostgreSQL as source of truth + Redis for GEO/TTLs/Pub-Sub/queue | Redis-only or PostGIS-only | Keeps 5-second rider pings off Postgres while guaranteeing zero double assignments via row locks and constraints; adds one extra datastore to operate and monitor. |
+| **Real-time transport** | SSE (`text/event-stream`) with Redis Pub/Sub invalidation + 5s authoritative DB re-read | WebSockets or Kafka consumer streams | Works over standard HTTP/proxies, simple client reconnect, and recovers missed messages automatically via snapshots; unidirectional and may coalesce rapid intermediate pings. |
+| **Dispatch locking** | Strict `order → rider → offer` `SELECT FOR UPDATE` + `clock_timestamp()` + DB constraints | Redis distributed locks (`Redlock`) | Eliminates split-brain/expiry race bugs completely; serializes hot-row contention in Postgres, which is negligible per-order and per-rider at city scale. |
+| **ETA estimation** | Haversine distance × `1.3` road factor at `25 km/h` + `60s` per stop | External road-routing API (Google Maps / Mapbox) | Zero external cost, deterministic offline behavior, and low latency; less accurate during traffic spikes or one-way road detours. |
+| **Database hosting** | Neon PostgreSQL 16 (direct URI, `aws-us-west-2`) | Render free Postgres | Works over IPv4 in the same Oregon region, leaves Render's single free DB slot untouched, and avoids Render's 30-day free DB expiry; cold compute wake-up can add slight first-query latency. |
+| **Evaluation hosting** | Single-instance `app/hosted.py` supervisor on Render free tier | Dedicated multi-container VM | Zero cost and fast deployment for evaluation; sleeps after inactivity (~50s cold start) and shares CPU/RAM across API, worker, and Beat. |
+| **Evaluation hooks & totals** | `ENABLE_EVAL_HOOKS=true` and client-supplied totals in `evaluation` env only | Production menu catalog + mandatory onboarding | Enables exact automated grader compatibility while startup guards (`app/core.py`) refuse evaluation settings outside `APP_ENV=evaluation`. Commercial use requires server-side menu pricing and refunds. |

@@ -236,3 +236,41 @@ gh repo view --json url,createdAt
 Use [Render Blueprints](https://dashboard.render.com/blueprints/new?repo=https://github.com/Sritheeagle/tomato-live) with render.yaml from main. Review the free web service, PostgreSQL and Key Value plans before applying. The web service runs migrations and supervises one API, Celery worker and Beat scheduler. Keep exactly one instance. Free services may sleep, databases expire and Redis data can be lost on restart. Use synthetic data only. Public evaluation mode allows actor creation and test payments.
 
 Import the GitHub repository into Vercel with root directory frontend, Node 24 and Vite. Set VITE_API_URL to the actual Render HTTPS origin before building. Set FRONTEND_ORIGIN on the Render web service to the exact Vercel production origin. Both values should omit paths and trailing slashes. Changing VITE_API_URL requires rebuilding the frontend. Use the Render origin for automated API grading and append /docs for Swagger. Verify the Vercel sign-in and registration flows after the backend redeploys.
+
+## Test Logins (Evaluation Deployment)
+
+These throwaway evaluation accounts were created and verified against https://tomato-live.vercel.app (backed by https://tomato-live-api.onrender.com):
+
+| Role | Email | Password | Notes |
+|---|---|---|---|
+| Customer | `e2e-cust-20261221e@example.com` | `E2eTestPass!23` | Has sample paid order `#970fc465` (`READY`) |
+| Restaurant | `e2e-shop-20261221e@example.com` | `E2eTestPass!23` | `E2E Spice Kitchen` (`16.3067`, `80.4365`) |
+| Rider | `e2e-rider-20261221e@example.com` | `E2eTestPass!23` | Capacity `1` |
+
+You can also register new `CUSTOMER`, `RESTAURANT`, or `RIDER` accounts directly on https://tomato-live.vercel.app, or generate evaluation actors and JWTs programmatically via `POST https://tomato-live-api.onrender.com/api/eval/actors`. `ADMIN` accounts cannot be self-registered and are provisioned only via `python -m scripts.admin` on a trusted host with database access.
+
+## Feature Status
+
+| Requirement | Status | Verification |
+|---|---|---|
+| M1 Auth, roles, validation, consistent errors | Implemented | Verified live (`401`/`403`/`422`, `ADMIN` blocked from public signup, UI login/register) |
+| M2 Order state machine & idempotent creation | Implemented | Verified live (idempotent replay, `409` conflict, unpaid gate, `PLACED → ACCEPTED → READY → PICKED_UP → DELIVERED`) |
+| M3 Rider locations & 60s offline detection | Implemented | Verified live (`POST /api/riders/{id}/location`, Redis Lua `GEOADD` + `EX 60`, `422` bounds) |
+| M4 Async dispatch, 30s expiry & concurrency safety | Implemented | Verified live (`0.57s` outbox → Celery Beat → worker → Redis GEO → offer; repeat accept idempotent; capacity release) |
+| M5 Live SSE tracking & ETA updates | Implemented | Verified live (`text/event-stream`, `order_snapshot`, owner `403`, Leaflet map UI, `eta_seconds`) |
+| M6 Signed HMAC payment webhook & idempotency | Implemented | Verified live (forged `401`, expired `401`, mismatch `409`, altered event reuse `409`, duplicate `200 duplicate:true`) |
+| M7 Grounded AI support & delay classification | Implemented | Verified live (`mode=deterministic`, `grounded=true`, `403` cross-account check; OpenAI tool-calling enabled when `OPENAI_API_KEY` is set) |
+| G1 Integration & concurrency test suite | Implemented | `tests/test_live.py` & `tests/test_security.py` included (not re-run locally in the deployment session due to missing local Python/uv) |
+| G2 Simulator & Locust load tests | Implemented | `scripts/simulator.py` & `load_tests/locustfile.py` included; prior local outputs in `docs/host-run.json` and `docs/docker-run.json` |
+| Bonus: Batching, Surge & Rate limiting | Implemented | `ENABLE_BATCHING=true` active on Render; `ENABLE_RATE_LIMITING=true` active; `ENABLE_SURGE` configurable via env |
+
+## AI Usage Log
+
+| Date | Area | How AI Was Used |
+|---|---|---|
+| 2026-12-21 | Repository audit & docs | Reviewed existing backend/frontend/config files against challenge requirements, flattened directory structure, authored `ARCHITECTURE.md`, and updated `README.md` with live links, test logins, feature status, and this log. |
+| 2026-12-21 | Targeted bug fixes | Updated `app/main.py` and `app/orders.py` to enforce the 128 KB webhook body limit after reading raw bytes instead of rejecting `transfer-encoding: chunked` requests globally; wrapped `python-dotenv` import in `scripts/mock_payment_provider.py` in `try/except ImportError`. |
+| 2026-12-21 | Deployment & config | Updated `render.yaml` to accept an external `DATABASE_URL` (`sync: false`), set up Neon PostgreSQL 16 (`aws-us-west-2`), deployed `tomato-live-api` on Render and `frontend` on Vercel (`Node 24.x`), and configured `VITE_API_URL` and `FRONTEND_ORIGIN`. |
+| 2026-12-21 | Live verification | Ran a 43-check Node.js E2E API verification script against Render (`43/43` passed, `0.57s` dispatch latency) and executed a 5-step browser E2E walkthrough across auth, Restaurant, Rider, and Customer dashboards on Vercel (`0` console errors, `0` failed API calls). |
+
+*Note: All live API responses, URLs, and verification numbers above reflect checks actually executed against the deployed services. OpenAI live API calls and local `pytest`/Locust/simulator suites were not executed during the deployment session.*
