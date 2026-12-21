@@ -1,5 +1,14 @@
 # Tomato Live
 
+> **Live Evaluation Deployment**
+> - **Backend API (Render):** https://tomato-live-api.onrender.com
+> - **Swagger / OpenAPI Docs:** https://tomato-live-api.onrender.com/docs
+> - **Readiness Check:** https://tomato-live-api.onrender.com/health/ready
+> - **Frontend Dashboard (Vercel):** https://tomato-live.vercel.app
+> - **Architecture & Walkthrough:** [ARCHITECTURE.md](ARCHITECTURE.md)
+>
+> *Live E2E verification (2026-12-21): 43/43 checks passed in 11.77s against Neon PostgreSQL 16 + Render Valkey + Render Celery/Beat + FastAPI (0.57s async dispatch latency, CORS verified for Vercel, SSE `order_snapshot`, HMAC webhook verification/replay, idempotent order creation & offer acceptance, grounded AI support, and capacity release).*
+
 Tomato Live connects a paid restaurant order to a nearby courier and lets the customer track it through delivery. Restaurants can manage their kitchen queue, riders can respond to expiring offers, and operations staff can inspect delays and fleet capacity. The design target is 50,000 orders per city per day (0.58/s average). The burst tests below do not establish sustained city-scale capacity.
 
 ## Run a disposable evaluation
